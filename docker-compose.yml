@@ -1,0 +1,20 @@
+services:
+  spinner-backend:
+    build: .
+    container_name: spinner-backend
+    ports:
+      - "8443:8443"
+    environment:
+      - NODE_ENV=production
+      - PORT=8443
+      - CERT_PATH=/app/certs/localhost.crt
+      - KEY_PATH=/app/certs/localhost.key
+      - MAX_USERS=200
+      - MAX_OPTIONS=200
+      - ROOM_TTL_MS=3600000
+      - CLEANUP_INTERVAL_MS=300000
+      - RATE_LIMIT_WINDOW_MS=300000
+      - RATE_LIMIT_MAX=10
+    volumes:
+      - ./certs:/app/certs:ro
+    restart: unless-stopped

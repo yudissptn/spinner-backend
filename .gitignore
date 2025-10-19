@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# environment & certs
+.env
+certs/
+
+# logs & runtime
+*.log
+*.pid
+
+# editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# coverage & test artifacts
+coverage/
+test-results/
