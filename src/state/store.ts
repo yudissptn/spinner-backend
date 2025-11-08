@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { AppError } from '../http/errors.js';
 import type { Room, RoomSnapshot, SpinResult, User } from '../types/domain.js';
 import { spinLockManager } from '../util/concurrency.js';
+import { logger } from '../logger.js';
 
 type CreateRoomParams = {
   options?: string[];
@@ -52,7 +53,7 @@ export class RoomStore {
       users: {},
       removeOnSelect: params.removeOnSelect ?? false,
       lastActivity: Date.now(),
-      spinInProgress: false
+      spinInProgress: false,
     };
 
     this.#rooms.set(roomId, room);
@@ -91,10 +92,12 @@ export class RoomStore {
       id: params.userId,
       displayName: disambiguatedName,
       originalDisplayName: params.originalDisplayName ?? params.displayName,
-      isAdmin: params.isAdmin
+      isAdmin: params.isAdmin,
     };
 
     room.users[params.userId] = user;
+
+    logger.info('Room.', room);
     this.#socketToRoom.set(params.userId, params.roomId);
     this.#touch(room);
     return user;
@@ -108,6 +111,7 @@ export class RoomStore {
 
     const room = this.requireRoom(roomId);
     const user = room.users[socketId];
+    logger.info('Removing user from room.', { ...user });
     if (!user) {
       this.#socketToRoom.delete(socketId);
       return null;
@@ -171,7 +175,7 @@ export class RoomStore {
       seed: params.seed,
       selectedIndex: params.selectedIndex,
       selectedValue: params.selectedValue,
-      ts: Date.now()
+      ts: Date.now(),
     };
   }
 
@@ -196,7 +200,7 @@ export class RoomStore {
       options: [...room.options],
       users: Object.values(room.users),
       removeOnSelect: room.removeOnSelect,
-      ts: Date.now()
+      ts: Date.now(),
     };
   }
 
@@ -242,7 +246,3 @@ export class RoomStore {
 }
 
 export const roomStore = new RoomStore();
-
-
-
-
