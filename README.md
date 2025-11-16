@@ -55,12 +55,15 @@ Copy `.env.example` to `.env` and adjust as needed.
 | `CERT_PATH` | `./certs/localhost.crt` | Path to TLS certificate |
 | `KEY_PATH` | `./certs/localhost.key` | Path to TLS key |
 | `ALLOW_INSECURE_HTTP` | `false` | Set to `true` **only** when TLS is terminated by a trusted proxy (e.g., Render) and the Node process should listen on HTTP. |
+| `TRUST_PROXY` | *(empty)* | Value passed to Express [`app.set('trust proxy', value)`](https://expressjs.com/en/guide/behind-proxies.html). Leave blank for local dev. Set to `true`, `1`, or a specific subnet when running behind Render/NGINX/Cloudflare so rate limiting uses the original IP. |
 | `MAX_USERS` | `200` | Maximum simultaneous users per room |
 | `MAX_OPTIONS` | `200` | Maximum options per room |
 | `ROOM_TTL_MS` | `3600000` | Room inactivity timeout (1h) |
 | `CLEANUP_INTERVAL_MS` | `300000` | TTL sweep cadence (5m) |
 | `RATE_LIMIT_WINDOW_MS` | `300000` | Rate-limit window for REST (5m) |
 | `RATE_LIMIT_MAX` | `10` | `POST /rooms` limit per window |
+
+When `ALLOW_INSECURE_HTTP=true` and `TRUST_PROXY` is left blank, the server automatically enables `trust proxy` to keep rate limiting accurate.
 
 ## Running in Development
 
@@ -257,6 +260,7 @@ Render is a convenient way to host the HTTPS backend because it can watch your G
 3. **Set environment variables**
    - `NODE_ENV=production`
    - `ALLOW_INSECURE_HTTP=true` (only if Render handles TLS termination; otherwise keep HTTPS certs configured)
+   - `TRUST_PROXY=true` (or another value accepted by Express) so rate limiting uses the client IP that Render forwards.
    - `CERT_PATH=/etc/ssl/render/server.crt` and `KEY_PATH=/etc/ssl/render/server.key` when you supply your own certificate.
    - Copy any overrides from `.env.example` (limits, TTLs, etc.) as Render environment variables.
 4. **Add the certificate/key as a Secret File (optional)**  

@@ -3,11 +3,17 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import { logger } from '../logger.js';
 import { httpRouter } from './routes.js';
 import { AppError, respondWithError, toHttpError } from './errors.js';
+import { config } from '../config.js';
 
 export const createHttpApp = (): express.Express => {
   const app = express();
 
   app.disable('x-powered-by');
+
+  if (config.http.trustProxy !== false) {
+    app.set('trust proxy', config.http.trustProxy);
+  }
+
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/', httpRouter);
