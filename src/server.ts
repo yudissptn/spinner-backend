@@ -28,12 +28,18 @@ const start = (): void => {
     };
     server = https.createServer(httpsOptions, app);
   } else {
-    if (config.env === 'production') {
+    if (config.env === 'production' && !config.https.allowHttpInProduction) {
       logger.error('HTTPS disabled in production. Server startup aborted.');
       process.exit(1);
       return;
     }
-    logger.warn('Starting HTTP server without TLS (development fallback).');
+    if (config.env === 'production') {
+      logger.warn(
+        'Starting HTTP server in production because ALLOW_INSECURE_HTTP=true. Ensure TLS terminates at a trusted proxy.',
+      );
+    } else {
+      logger.warn('Starting HTTP server without TLS (development fallback).');
+    }
     server = http.createServer(app);
   }
 

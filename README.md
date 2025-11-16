@@ -54,6 +54,7 @@ Copy `.env.example` to `.env` and adjust as needed.
 | `NODE_ENV` | `development` | Runtime mode |
 | `CERT_PATH` | `./certs/localhost.crt` | Path to TLS certificate |
 | `KEY_PATH` | `./certs/localhost.key` | Path to TLS key |
+| `ALLOW_INSECURE_HTTP` | `false` | Set to `true` **only** when TLS is terminated by a trusted proxy (e.g., Render) and the Node process should listen on HTTP. |
 | `MAX_USERS` | `200` | Maximum simultaneous users per room |
 | `MAX_OPTIONS` | `200` | Maximum options per room |
 | `ROOM_TTL_MS` | `3600000` | Room inactivity timeout (1h) |
@@ -238,7 +239,7 @@ export function useSpinSocket(roomId, displayName) {
 ## Security Notes
 
 - Treat `adminToken` values as secrets-only admins should possess them.
-- In production, always provide valid TLS certificates; the server refuses to run without them when `NODE_ENV=production`.
+- In production, always provide valid TLS certificates; the server refuses to run without them when `NODE_ENV=production` unless you explicitly opt into `ALLOW_INSECURE_HTTP=true` behind a trusted proxy.
 - Logging automatically redacts sensitive keys (`adminToken`, generic `token`, `password`, etc.), but avoid logging raw request bodies.
 - Rate limiting protects room creation and Socket.IO handshakes from abuse; tune env variables for your deployment scale.
 
@@ -255,13 +256,14 @@ Render is a convenient way to host the HTTPS backend because it can watch your G
    - Start command: `npm run start`. Render runs your Node process directly, so the entrypoint should invoke the compiled server (`dist/server.js`). Docker is optional on Render—use `docker compose up` only when you deploy the container yourself.
 3. **Set environment variables**
    - `NODE_ENV=production`
-   - `CERT_PATH=/etc/ssl/render/server.crt` and `KEY_PATH=/etc/ssl/render/server.key` (point to wherever you mount your cert/key secret file).
+   - `ALLOW_INSECURE_HTTP=true` (only if Render handles TLS termination; otherwise keep HTTPS certs configured)
+   - `CERT_PATH=/etc/ssl/render/server.crt` and `KEY_PATH=/etc/ssl/render/server.key` when you supply your own certificate.
    - Copy any overrides from `.env.example` (limits, TTLs, etc.) as Render environment variables.
-4. **Add the certificate/key as a Secret File**  
-   - Settings ➜ Secret Files ➜ **Add Secret File**. Paste the PEM-encoded certificate and key, e.g. save them as `/etc/ssl/render/server.crt` and `/etc/ssl/render/server.key`.
+4. **Add the certificate/key as a Secret File (optional)**  
+   - Needed only when you terminate TLS inside Node. Settings ➜ Secret Files ➜ **Add Secret File** and paste the PEM-encoded certificate and key, e.g. `/etc/ssl/render/server.crt` and `/etc/ssl/render/server.key`.
    - Redeploy so that the file is mounted before the server boots.
 5. **DNS & custom domains (optional)**  
-   - Attach your domain in **Settings ➜ Custom Domains**. Render will provision HTTPS for that hostname and point it at your web service. Render terminates TLS for inbound traffic, but the backend process still needs its own certificate so keep the secret file in place.
+   - Attach your domain in **Settings ➜ Custom Domains**. Render will provision HTTPS for that hostname and point it at your web service. You can rely on Render TLS + `ALLOW_INSECURE_HTTP=true`, or continue supplying your own certificate for end-to-end HTTPS.
 
 After the deploy finishes, the Render dashboard exposes a public URL such as `https://spinner-api.onrender.com`. Socket.IO clients should point to that HTTPS origin.
 

@@ -17,6 +17,16 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().max(65535).default(8443),
     CERT_PATH: z.string().min(1).default('./certs/localhost.crt'),
     KEY_PATH: z.string().min(1).default('./certs/localhost.key'),
+    ALLOW_INSECURE_HTTP: z
+      .string()
+      .optional()
+      .transform((value) => {
+        if (!value) {
+          return false;
+        }
+        const normalized = value.trim().toLowerCase();
+        return ['1', 'true', 'yes', 'on'].includes(normalized);
+      }),
     MAX_USERS: z.coerce.number().int().positive().default(200),
     MAX_OPTIONS: z.coerce.number().int().positive().default(200),
     ROOM_TTL_MS: z.coerce.number().int().positive().default(3_600_000),
@@ -36,7 +46,7 @@ const keyExists = existsSync(resolvedKeyPath);
 
 const httpsEnabled = certExists && keyExists;
 
-if (rawEnv.NODE_ENV === 'production' && !httpsEnabled) {
+if (rawEnv.NODE_ENV === 'production' && !httpsEnabled && !rawEnv.ALLOW_INSECURE_HTTP) {
   throw new Error(
     'HTTPS certificates are required in production. Provide CERT_PATH and KEY_PATH that point to readable files.',
   );
@@ -48,7 +58,8 @@ export const config = Object.freeze({
   https: {
     enabled: httpsEnabled,
     certPath: httpsEnabled ? resolvedCertPath : null,
-    keyPath: httpsEnabled ? resolvedKeyPath : null
+    keyPath: httpsEnabled ? resolvedKeyPath : null,
+    allowHttpInProduction: rawEnv.ALLOW_INSECURE_HTTP ?? false
   },
   limits: {
     maxUsers: rawEnv.MAX_USERS,
