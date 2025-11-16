@@ -18,7 +18,9 @@ A deterministic HTTPS backend that powers a collaborative spin-wheel experience 
    - [Web Example](#web-example)  
    - [React-Native Example](#react-native-example)  
 9. [Troubleshooting](#troubleshooting)  
-10. [Security Notes](#security-notes)
+10. [Security Notes](#security-notes)  
+11. [Deployment (Render)](#deployment-render)  
+12. [Licensing & Certificates](#licensing--certificates)
 
 ## Prerequisites
 
@@ -86,6 +88,8 @@ docker compose up --build
 ```
 
 The compose stack mounts `./certs` into the container at `/app/certs` so locally generated certificates are reused. The service exposes `https://localhost:8443`.
+
+> **When to use Docker vs. npm start:** `npm run start` launches the compiled Node server directly, which is what platforms like Render expect when they manage the runtime for you. `docker compose up` is the alternative when you want to package the backend plus its dependencies into a container (e.g., local parity testing, ECS, Kubernetes). Both paths run the same code; pick the one that matches your hosting environment.
 
 ## API Reference
 
@@ -233,7 +237,51 @@ export function useSpinSocket(roomId, displayName) {
 
 ## Security Notes
 
-- Treat `adminToken` values as secrets—only admins should possess them.
+- Treat `adminToken` values as secrets-only admins should possess them.
 - In production, always provide valid TLS certificates; the server refuses to run without them when `NODE_ENV=production`.
 - Logging automatically redacts sensitive keys (`adminToken`, generic `token`, `password`, etc.), but avoid logging raw request bodies.
 - Rate limiting protects room creation and Socket.IO handshakes from abuse; tune env variables for your deployment scale.
+
+## Deployment (Render)
+
+Render is a convenient way to host the HTTPS backend because it can watch your Git repository and rebuild the service automatically. At a minimum you need a Render account, a GitHub/GitLab repo that contains this backend, and a CA-trusted certificate/key pair (see [Licensing & Certificates](#licensing--certificates)).
+
+1. **Create the service**
+   - Click **New ➜ Web Service** in the Render dashboard.
+   - Connect the repository, choose the `spinner-backend` directory, and pick the `main` branch (or whichever branch you deploy from).
+   - Runtime: `Node 20` or **Docker** (the included Dockerfile works without modification).
+2. **Configure the build**  
+   - Build command: `npm install && npm run build` (or `npm ci && npm run build` for reproducible installs).  
+   - Start command: `npm run start`. Render runs your Node process directly, so the entrypoint should invoke the compiled server (`dist/server.js`). Docker is optional on Render—use `docker compose up` only when you deploy the container yourself.
+3. **Set environment variables**
+   - `NODE_ENV=production`
+   - `CERT_PATH=/etc/ssl/render/server.crt` and `KEY_PATH=/etc/ssl/render/server.key` (point to wherever you mount your cert/key secret file).
+   - Copy any overrides from `.env.example` (limits, TTLs, etc.) as Render environment variables.
+4. **Add the certificate/key as a Secret File**  
+   - Settings ➜ Secret Files ➜ **Add Secret File**. Paste the PEM-encoded certificate and key, e.g. save them as `/etc/ssl/render/server.crt` and `/etc/ssl/render/server.key`.
+   - Redeploy so that the file is mounted before the server boots.
+5. **DNS & custom domains (optional)**  
+   - Attach your domain in **Settings ➜ Custom Domains**. Render will provision HTTPS for that hostname and point it at your web service. Render terminates TLS for inbound traffic, but the backend process still needs its own certificate so keep the secret file in place.
+
+After the deploy finishes, the Render dashboard exposes a public URL such as `https://spinner-api.onrender.com`. Socket.IO clients should point to that HTTPS origin.
+
+## Licensing & Certificates
+
+The backend enforces TLS in production. The "license" in this context is a trusted X.509 certificate + private key pair issued to the hostname you serve. Without it, room creation fails because browsers block the untrusted HTTPS connection.
+
+### Getting a trusted certificate
+
+1. Purchase or register a domain (e.g., `spin.example.com`).
+2. Use a Certificate Authority such as Let's Encrypt, ZeroSSL, or a commercial CA to issue the certificate. Example with Let's Encrypt DNS challenge:
+   ```bash
+   # Install certbot once locally
+   pip install certbot
+   # Generate a private key and CSR automatically
+   certbot certonly --manual --preferred-challenges dns -d spin.example.com
+   ```
+   Certbot will prompt you to create a temporary DNS TXT record; after validation it writes `fullchain.pem` (certificate) and `privkey.pem` (key) to `/etc/letsencrypt/live/spin.example.com/`.
+3. Copy the issued files to a safe location, rename them if desired (e.g., `server.crt` and `server.key`), and never commit them to Git.
+4. Upload them to Render as Secret Files or provide them through a mounted volume so the backend can read the paths referenced by `CERT_PATH` and `KEY_PATH`.
+5. Repeat the process before the certificate expires (Let's Encrypt certificates are valid for 90 days). Automate renewal with a scheduled job plus Render's Deploy Hooks if needed.
+
+If you rely on Render-managed TLS for a custom domain, you still need a certificate/key pair for the Node server because it insists on HTTPS in production. You can reuse the same Let's Encrypt files used with Render or obtain a certificate from your organization's PKI. Once the files exist on disk, `npm run start` will boot the HTTPS server without warning dialogs.
