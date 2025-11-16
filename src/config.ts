@@ -81,7 +81,7 @@ const parseTrustProxy = (value?: string): boolean | number | string | null => {
 
 const parsedTrustProxy = parseTrustProxy(rawEnv.TRUST_PROXY);
 const trustProxySetting =
-  parsedTrustProxy === null ? (rawEnv.ALLOW_INSECURE_HTTP ? true : false) : parsedTrustProxy;
+  parsedTrustProxy === null ? (rawEnv.ALLOW_INSECURE_HTTP ? 1 : false) : parsedTrustProxy;
 
 export const config = Object.freeze({
   env: rawEnv.NODE_ENV,
